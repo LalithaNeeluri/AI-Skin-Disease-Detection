@@ -1,0 +1,68 @@
+{
+    "test_images": 3928,
+    "classes": [
+        "1. Enfeksiyonel",
+        "2. Ekzama",
+        "3. Akne",
+        "4. Pigment",
+        "5. Benign",
+        "6. Malign"
+    ],
+    "accuracy": 0.6634419551934827,
+    "keras_accuracy": 0.6634419560432434,
+    "precision_weighted": 0.6751126999594056,
+    "recall_weighted": 0.6634419551934827,
+    "f1_weighted": 0.6583405553440218,
+    "test_loss": 0.8677393198013306,
+    "classification_report": {
+        "1. Enfeksiyonel": {
+            "precision": 0.5641891891891891,
+            "recall": 0.668,
+            "f1-score": 0.6117216117216118,
+            "support": 750.0
+        },
+        "2. Ekzama": {
+            "precision": 0.5956607495069034,
+            "recall": 0.592156862745098,
+            "f1-score": 0.5939036381514258,
+            "support": 510.0
+        },
+        "3. Akne": {
+            "precision": 0.8185654008438819,
+            "recall": 0.6024844720496895,
+            "f1-score": 0.6940966010733453,
+            "support": 322.0
+        },
+        "4. Pigment": {
+            "precision": 0.78125,
+            "recall": 0.36764705882352944,
+            "f1-score": 0.5,
+            "support": 136.0
+        },
+        "5. Benign": {
+            "precision": 0.6864666258420086,
+            "recall": 0.8236590742101396,
+            "f1-score": 0.7488309953239813,
+            "support": 1361.0
+        },
+        "6. Malign": {
+            "precision": 0.7312186978297162,
+            "recall": 0.5159010600706714,
+            "f1-score": 0.6049723756906077,
+            "support": 849.0
+        },
+        "accuracy": 0.6634419551934827,
+        "macro avg": {
+            "precision": 0.6962251105352832,
+            "recall": 0.5949747546498546,
+            "f1-score": 0.6255875369934952,
+            "support": 3928.0
+        },
+        "weighted avg": {
+            "precision": 0.6751126999594056,
+            "recall": 0.6634419551934827,
+            "f1-score": 0.6583405553440218,
+            "support": 3928.0
+        }
+    }
+}

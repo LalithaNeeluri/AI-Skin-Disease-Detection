@@ -1,6 +1,6 @@
 
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Eye,
   EyeOff,
@@ -12,13 +12,16 @@ import {
 } from "lucide-react";
 
 export default function Login() {
+  const navigate = useNavigate();
+
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -27,7 +30,64 @@ export default function Login() {
       return;
     }
 
-    setError("Login will be connected to the backend in the next step.");
+    try {
+      setLoading(true);
+
+      const response = await fetch("http://127.0.0.1:5000/api/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password: password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || data.message || "Invalid email or password.");
+        return;
+      }
+
+      if (!data.token) {
+        setError("Login failed. The server did not return an authentication token.");
+        return;
+      }
+
+      // Save login token
+      if (rememberMe) {
+        localStorage.setItem("token", data.token);
+        sessionStorage.removeItem("token");
+      } else {
+        sessionStorage.setItem("token", data.token);
+        localStorage.removeItem("token");
+      }
+
+      // Save user details if returned by backend
+      if (data.user) {
+        const userData = JSON.stringify(data.user);
+
+        if (rememberMe) {
+          localStorage.setItem("user", userData);
+          sessionStorage.removeItem("user");
+        } else {
+          sessionStorage.setItem("user", userData);
+          localStorage.removeItem("user");
+        }
+      }
+
+      navigate("/upload");
+
+    } catch (err) {
+      console.error("Login error:", err);
+      setError(
+        "Cannot connect to the backend. Please check whether Flask is running."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -187,7 +247,6 @@ export default function Login() {
                   Remember me
                 </label>
 
-                {/* FORGOT PASSWORD LINK */}
                 <Link
                   to="/forgot-password"
                   className="text-[#347B70] font-medium hover:underline"
@@ -207,10 +266,11 @@ export default function Login() {
               {/* LOGIN BUTTON */}
               <button
                 type="submit"
-                className="w-full h-13 bg-[#1D554C] hover:bg-[#153F39] text-white rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-[#1D554C]/10"
+                disabled={loading}
+                className="w-full h-13 bg-[#1D554C] hover:bg-[#153F39] disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-[#1D554C]/10"
               >
-                Sign in
-                <ArrowRight size={18} />
+                {loading ? "Signing in..." : "Sign in"}
+                {!loading && <ArrowRight size={18} />}
               </button>
 
             </form>
