@@ -16,6 +16,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import Prediction from "./pages/Prediction";
 import ModelEvaluation from "./pages/ModelEvaluation";
 import About from "./pages/About";
+import History from "./pages/History";
 
 // Main App
 function App() {
@@ -38,6 +39,7 @@ function App() {
         {/* Main Features */}
         <Route path="/upload" element={<Upload />} />
         <Route path="/prediction" element={<Prediction />} />
+        <Route path="/history" element={<History />} />
 
         {/* Model Evaluation */}
         <Route

@@ -8,10 +8,13 @@ import numpy as np
 import tensorflow as tf
 
 from datetime import datetime, timedelta, timezone
-from flask import Flask, jsonify, request
+from functools import wraps
+
+from flask import Flask, jsonify, request, g
 from flask_cors import CORS
 from PIL import Image
-from pymongo import MongoClient
+from pymongo import MongoClient, DESCENDING
+from bson import ObjectId
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -49,11 +52,73 @@ client = MongoClient(
 )
 
 db = client["skin_ai"]
+
 users_collection = db["users"]
+
+# NEW: Prediction history collection
+predictions_collection = db["predictions"]
 
 client.admin.command("ping")
 
 print("MongoDB Atlas connected successfully!")
+
+
+# ==========================================
+# JWT AUTHENTICATION
+# ==========================================
+
+def token_required(func):
+
+    @wraps(func)
+    def decorated(*args, **kwargs):
+
+        auth_header = request.headers.get("Authorization")
+
+        if not auth_header or not auth_header.startswith("Bearer "):
+            return jsonify({
+                "error": "Authentication token is missing"
+            }), 401
+
+        token = auth_header.split(" ", 1)[1]
+
+        try:
+            payload = jwt.decode(
+                token,
+                JWT_SECRET,
+                algorithms=["HS256"]
+            )
+
+            user_id = payload.get("user_id")
+
+            if not user_id or not ObjectId.is_valid(user_id):
+                return jsonify({
+                    "error": "Invalid user information"
+                }), 401
+
+            user = users_collection.find_one({
+                "_id": ObjectId(user_id)
+            })
+
+            if not user:
+                return jsonify({
+                    "error": "User not found"
+                }), 401
+
+            g.user_id = user["_id"]
+
+        except jwt.ExpiredSignatureError:
+            return jsonify({
+                "error": "Session expired. Please login again."
+            }), 401
+
+        except jwt.InvalidTokenError:
+            return jsonify({
+                "error": "Invalid authentication token"
+            }), 401
+
+        return func(*args, **kwargs)
+
+    return decorated
 
 
 # ==========================================
@@ -96,7 +161,6 @@ if model.output_shape[-1] != len(class_names):
         "Model output count does not match disease classes"
     )
 
-# Verified MobileNetV2 convolutional layer
 grad_model = tf.keras.models.Model(
     inputs=model.inputs,
     outputs=[
@@ -284,16 +348,13 @@ def generate_gradcam(processed_image, original_image, class_index):
 
     with tf.GradientTape() as tape:
 
-        # Get convolutional features and predictions
         conv_outputs, predictions = grad_model(
             processed_image,
             training=False
         )
 
-        # Get score of predicted class
         class_score = predictions[:, class_index]
 
-    # Calculate gradients
     gradients = tape.gradient(
         class_score,
         conv_outputs
@@ -304,16 +365,13 @@ def generate_gradcam(processed_image, original_image, class_index):
             "Unable to calculate Grad-CAM gradients"
         )
 
-    # Average gradients across spatial dimensions
     pooled_gradients = tf.reduce_mean(
         gradients,
         axis=(0, 1, 2)
     )
 
-    # Remove batch dimension
     conv_outputs = conv_outputs[0]
 
-    # Generate Grad-CAM heatmap
     heatmap = tf.reduce_sum(
         conv_outputs * pooled_gradients,
         axis=-1
@@ -326,13 +384,11 @@ def generate_gradcam(processed_image, original_image, class_index):
         tf.keras.backend.epsilon()
     )
 
-    # Resize heatmap
     heatmap = tf.image.resize(
         heatmap[..., tf.newaxis],
         (224, 224)
     ).numpy().squeeze()
 
-    # Generate JET-style color heatmap
     heatmap_rgb = np.zeros(
         (224, 224, 3),
         dtype=np.uint8
@@ -359,13 +415,11 @@ def generate_gradcam(processed_image, original_image, class_index):
         ) * 255
     ).astype(np.uint8)
 
-    # Convert original image to NumPy array
     original_array = np.array(
         original_image,
         dtype=np.float32
     )
 
-    # Overlay heatmap on original image
     overlay = (
         0.55 * original_array +
         0.45 * heatmap_rgb.astype(np.float32)
@@ -377,7 +431,6 @@ def generate_gradcam(processed_image, original_image, class_index):
         255
     ).astype(np.uint8)
 
-    # Convert overlay into PNG
     overlay_image = Image.fromarray(overlay)
 
     buffer = io.BytesIO()
@@ -387,7 +440,6 @@ def generate_gradcam(processed_image, original_image, class_index):
         format="PNG"
     )
 
-    # Convert image into Base64
     gradcam_base64 = base64.b64encode(
         buffer.getvalue()
     ).decode("utf-8")
@@ -400,6 +452,7 @@ def generate_gradcam(processed_image, original_image, class_index):
 # ==========================================
 
 @app.route("/api/predict", methods=["POST"])
+@token_required
 def predict():
 
     if "file" not in request.files:
@@ -416,7 +469,7 @@ def predict():
 
     try:
 
-        # Read uploaded image
+        # Read original image bytes
         image_bytes = file.read()
 
         # Open and convert image
@@ -427,24 +480,20 @@ def predict():
         # Resize to MobileNetV2 input size
         image = image.resize((224, 224))
 
-        # Convert to NumPy array
         image_array = np.array(
             image,
             dtype=np.float32
         )
 
-        # Add batch dimension
         image_array = np.expand_dims(
             image_array,
             axis=0
         )
 
-        # MobileNetV2 preprocessing
         processed_image = preprocess_input(
             image_array.copy()
         )
 
-        # Get model predictions
         predictions = model.predict(
             processed_image,
             verbose=0
@@ -452,7 +501,6 @@ def predict():
 
         probabilities = predictions[0]
 
-        # Validate predictions
         if len(probabilities) != len(class_names):
             raise ValueError(
                 "Prediction output does not match disease classes"
@@ -463,7 +511,6 @@ def predict():
                 "Model returned invalid prediction values"
             )
 
-        # Find predicted class
         predicted_index = int(
             np.argmax(probabilities)
         )
@@ -472,19 +519,16 @@ def predict():
             predicted_index
         ]
 
-        # Calculate confidence
         confidence = float(
             probabilities[predicted_index] * 100
         )
 
-        # Generate actual Grad-CAM
         gradcam_image = generate_gradcam(
             processed_image,
             image,
             predicted_index
         )
 
-        # Generate probabilities for all six classes
         class_probabilities = []
 
         for index, class_name in enumerate(class_names):
@@ -500,16 +544,55 @@ def predict():
 
             })
 
-        # Sort by probability
         class_probabilities.sort(
             key=lambda item: item["probability"],
             reverse=True
         )
 
-        # Return complete analysis
+        # ======================================
+        # NEW: SAVE PREDICTION IN MONGODB
+        # ======================================
+
+        original_image_base64 = base64.b64encode(
+            image_bytes
+        ).decode("utf-8")
+
+        prediction_date = datetime.now(timezone.utc)
+
+        prediction_record = {
+
+            "user_id": g.user_id,
+
+            "disease": predicted_disease,
+
+            "confidence": round(confidence, 2),
+
+            "image": (
+                "data:image/jpeg;base64,"
+                + original_image_base64
+            ),
+
+            "image_filename": file.filename,
+
+            "gradcam": gradcam_image,
+
+            "created_at": prediction_date
+
+        }
+
+        saved_prediction = predictions_collection.insert_one(
+            prediction_record
+        )
+
+        # ======================================
+        # RETURN COMPLETE ANALYSIS
+        # ======================================
+
         return jsonify({
 
             "status": "success",
+
+            "prediction_id": str(saved_prediction.inserted_id),
 
             "predicted_disease": predicted_disease,
 
@@ -519,7 +602,7 @@ def predict():
 
             "class_probabilities": class_probabilities,
 
-            "message": "Prediction and Grad-CAM completed successfully"
+            "message": "Prediction completed and saved successfully"
 
         }), 200
 
@@ -532,6 +615,77 @@ def predict():
         return jsonify({
 
             "error": "Prediction failed",
+
+            "details": str(e)
+
+        }), 500
+
+
+# ==========================================
+# NEW: PREDICTION HISTORY API
+# ==========================================
+
+@app.route("/api/history", methods=["GET"])
+@token_required
+def prediction_history():
+
+    try:
+
+        # Get only the logged-in user's records
+        records = predictions_collection.find(
+            {
+                "user_id": g.user_id
+            }
+        ).sort(
+            "created_at",
+            DESCENDING
+        ).limit(50)
+
+        history = []
+
+        for record in records:
+
+            history.append({
+
+                "id": str(record["_id"]),
+
+                "user_id": str(record["user_id"]),
+
+                "disease": record["disease"],
+
+                "confidence": record["confidence"],
+
+                "image": record["image"],
+
+                "image_filename": record.get(
+                    "image_filename", ""
+                ),
+
+                "gradcam": record["gradcam"],
+
+                "date": record["created_at"].isoformat()
+
+            })
+
+        return jsonify({
+
+            "status": "success",
+
+            "total": len(history),
+
+            "history": history
+
+        }), 200
+
+    except Exception as e:
+
+        app.logger.exception(
+            "History retrieval failed"
+        )
+
+        return jsonify({
+
+            "error": "Unable to retrieve prediction history",
 
             "details": str(e)
 

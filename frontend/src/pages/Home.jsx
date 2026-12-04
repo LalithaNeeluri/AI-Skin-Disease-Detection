@@ -39,11 +39,15 @@ function ScanVisual() {
         <div className="flex items-center justify-between px-2 py-3">
           <div>
             <p className="text-sm font-semibold text-[#244640]">Skin Analysis</p>
-            <p className="mt-1 text-[11px] text-[#8A9A93]">Illustrative interface preview</p>
+            <p className="mt-1 text-[11px] text-[#8A9A93]">
+              Illustrative interface preview
+            </p>
           </div>
           <div className="flex items-center gap-2 rounded-full bg-[#EFF6F2] px-3 py-2">
             <span className="h-2 w-2 rounded-full bg-[#368D78]" />
-            <span className="text-[10px] font-semibold text-[#47766A]">AI WORKSPACE</span>
+            <span className="text-[10px] font-semibold text-[#47766A]">
+              AI WORKSPACE
+            </span>
           </div>
         </div>
 
@@ -97,8 +101,12 @@ function ScanVisual() {
       </div>
 
       <div className="absolute -bottom-5 -left-3 rounded-xl border border-[#E4EBE6] bg-white px-5 py-3 shadow-lg sm:-left-8">
-        <p className="text-[9px] font-semibold tracking-widest text-[#81948A]">PROJECT TECHNOLOGY</p>
-        <p className="mt-1 text-sm font-semibold text-[#24534A]">AI + Visual Interpretation</p>
+        <p className="text-[9px] font-semibold tracking-widest text-[#81948A]">
+          PROJECT TECHNOLOGY
+        </p>
+        <p className="mt-1 text-sm font-semibold text-[#24534A]">
+          AI + Visual Interpretation
+        </p>
       </div>
     </div>
   );
@@ -137,12 +145,14 @@ export default function Home() {
     ["04", "Explanation", "Grad-CAM visualizes influential image regions."],
   ];
 
+  // Desktop and mobile navigation
   const navigation = [
     ["Home", "#home"],
     ["About", "#about"],
     ["Technology", "#technology"],
     ["Features", "#features"],
     ["Workflow", "#process"],
+    ["Prediction History", "/history"],
   ];
 
   return (
@@ -153,10 +163,27 @@ export default function Home() {
         <nav className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-5 lg:px-14">
           <Brand />
 
+          {/* Desktop navigation */}
           <div className="hidden items-center gap-9 text-[13px] font-medium text-[#657B72] lg:flex">
-            {navigation.map(([label, link]) => (
-              <a key={label} href={link} className="hover:text-[#138071]">{label}</a>
-            ))}
+            {navigation.map(([label, link]) =>
+              link.startsWith("/") ? (
+                <Link
+                  key={label}
+                  to={link}
+                  className="hover:text-[#138071]"
+                >
+                  {label}
+                </Link>
+              ) : (
+                <a
+                  key={label}
+                  href={link}
+                  className="hover:text-[#138071]"
+                >
+                  {label}
+                </a>
+              )
+            )}
           </div>
 
           <div className="hidden items-center gap-6 lg:flex">
@@ -168,6 +195,7 @@ export default function Home() {
             </Link>
           </div>
 
+          {/* Mobile menu button */}
           <button
             className="text-2xl text-[#155E55] lg:hidden"
             onClick={() => setMenuOpen(!menuOpen)}
@@ -177,12 +205,29 @@ export default function Home() {
           </button>
         </nav>
 
+        {/* Mobile navigation */}
         {menuOpen && (
           <div className="border-t border-[#E8EDE8] bg-white px-6 py-6 lg:hidden">
             <div className="flex flex-col gap-5 text-sm font-medium">
-              {navigation.map(([label, link]) => (
-                <a key={label} href={link} onClick={closeMenu}>{label}</a>
-              ))}
+              {navigation.map(([label, link]) =>
+                link.startsWith("/") ? (
+                  <Link
+                    key={label}
+                    to={link}
+                    onClick={closeMenu}
+                  >
+                    {label}
+                  </Link>
+                ) : (
+                  <a
+                    key={label}
+                    href={link}
+                    onClick={closeMenu}
+                  >
+                    {label}
+                  </a>
+                )
+              )}
               <Link to="/login" onClick={closeMenu}>Login</Link>
               <Link to="/register" onClick={closeMenu}>Register</Link>
             </div>
@@ -389,6 +434,7 @@ export default function Home() {
                 <a href="#about" className="hover:text-white">About</a>
                 <a href="#technology" className="hover:text-white">Technology</a>
                 <a href="#features" className="hover:text-white">Features</a>
+                <Link to="/history" className="hover:text-white">Prediction History</Link>
                 <Link to="/login" className="hover:text-white">Login</Link>
               </div>
             </div>
@@ -397,7 +443,9 @@ export default function Home() {
             <p className="max-w-3xl text-xs leading-7 text-white/50">
               Skin AI is an academic project intended for educational and preliminary screening purposes. Its predictions are not medical diagnoses and do not replace professional medical advice or consultation.
             </p>
-            <p className="mt-6 text-[11px] text-white/40">© 2026 Skin AI · Intelligent Skin Disease Detection</p>
+            <p className="mt-6 text-[11px] text-white/40">
+              © 2026 Skin AI · Intelligent Skin Disease Detection
+            </p>
           </div>
         </div>
       </footer>

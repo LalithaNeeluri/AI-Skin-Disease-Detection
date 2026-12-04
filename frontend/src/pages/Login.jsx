@@ -40,7 +40,7 @@ export default function Login() {
         },
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
-          password: password,
+          password,
         }),
       });
 
@@ -52,29 +52,31 @@ export default function Login() {
       }
 
       if (!data.token) {
-        setError("Login failed. The server did not return an authentication token.");
+        setError("Login failed. Authentication token was not returned.");
         return;
       }
 
-      // Save login token
+      // Clear previous authentication data
+      localStorage.removeItem("token");
+      sessionStorage.removeItem("token");
+      localStorage.removeItem("user");
+      sessionStorage.removeItem("user");
+
+      // Save token according to Remember me selection
       if (rememberMe) {
         localStorage.setItem("token", data.token);
-        sessionStorage.removeItem("token");
       } else {
         sessionStorage.setItem("token", data.token);
-        localStorage.removeItem("token");
       }
 
-      // Save user details if returned by backend
+      // Save user details
       if (data.user) {
         const userData = JSON.stringify(data.user);
 
         if (rememberMe) {
           localStorage.setItem("user", userData);
-          sessionStorage.removeItem("user");
         } else {
           sessionStorage.setItem("user", userData);
-          localStorage.removeItem("user");
         }
       }
 
@@ -92,12 +94,10 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-[#F5F8F7] flex items-center justify-center p-4 sm:p-8">
-
       <div className="w-full max-w-6xl min-h-[650px] bg-white rounded-3xl overflow-hidden shadow-[0_20px_70px_rgba(20,60,55,0.08)] grid lg:grid-cols-2">
 
         {/* LEFT SECTION */}
         <div className="hidden lg:flex flex-col justify-between bg-[#153F39] text-white p-12 relative overflow-hidden">
-
           <div className="absolute w-80 h-80 rounded-full border border-white/10 -top-32 -right-28" />
           <div className="absolute w-96 h-96 rounded-full border border-white/10 -bottom-48 -left-24" />
 
@@ -106,9 +106,7 @@ export default function Login() {
               <Activity size={24} />
             </div>
             <div>
-              <h1 className="text-xl font-semibold tracking-wide">
-                Skin AI
-              </h1>
+              <h1 className="text-xl font-semibold tracking-wide">Skin AI</h1>
               <p className="text-xs text-white/60 tracking-widest">
                 INTELLIGENT SKIN ANALYSIS
               </p>
@@ -134,9 +132,7 @@ export default function Login() {
                 <ShieldCheck size={21} />
               </div>
               <div>
-                <p className="text-sm font-medium">
-                  Secure Access
-                </p>
+                <p className="text-sm font-medium">Secure Access</p>
                 <p className="text-xs text-white/55 mt-1">
                   Your account and information matter.
                 </p>
@@ -151,7 +147,6 @@ export default function Login() {
 
         {/* RIGHT SECTION */}
         <div className="flex items-center justify-center px-6 py-12 sm:px-12 lg:px-14">
-
           <div className="w-full max-w-md">
 
             <Link
@@ -236,7 +231,6 @@ export default function Login() {
 
               {/* REMEMBER AND FORGOT */}
               <div className="flex items-center justify-between text-sm">
-
                 <label className="flex items-center gap-2 text-slate-600 cursor-pointer">
                   <input
                     type="checkbox"
@@ -253,7 +247,6 @@ export default function Login() {
                 >
                   Forgot password?
                 </Link>
-
               </div>
 
               {/* ERROR MESSAGE */}
@@ -272,7 +265,6 @@ export default function Login() {
                 {loading ? "Signing in..." : "Sign in"}
                 {!loading && <ArrowRight size={18} />}
               </button>
-
             </form>
 
             {/* REGISTER LINK */}
@@ -297,7 +289,6 @@ export default function Login() {
 
           </div>
         </div>
-
       </div>
     </div>
   );

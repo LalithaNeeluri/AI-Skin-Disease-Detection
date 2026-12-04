@@ -56,23 +56,44 @@ export default function Upload() {
     setError("");
   };
 
-  // Convert original image into Base64 for the results page
+  // Convert original image into Base64
   const convertImageToBase64 = (file) => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
 
       reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(
-        new Error("Unable to read the uploaded image.")
-      );
+
+      reader.onerror = () =>
+        reject(new Error("Unable to read the uploaded image."));
 
       reader.readAsDataURL(file);
     });
   };
 
+  // Get token from either storage location
+  const getAuthToken = () => {
+    return (
+      localStorage.getItem("token") ||
+      sessionStorage.getItem("token")
+    );
+  };
+
+  // PREDICTION WITH JWT AUTHENTICATION
   const handlePrediction = async () => {
     if (!image) {
       setError("Please select a skin image first.");
+      return;
+    }
+
+    const token = getAuthToken();
+
+    if (!token) {
+      setError("Your login session was not found. Please login again.");
+
+      setTimeout(() => {
+        navigate("/login");
+      }, 1500);
+
       return;
     }
 
@@ -85,6 +106,9 @@ export default function Upload() {
 
       const response = await fetch(`${API_URL}/api/predict`, {
         method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
         body: formData,
       });
 
@@ -93,26 +117,39 @@ export default function Upload() {
       try {
         data = await response.json();
       } catch {
-        throw new Error("Invalid response received from Flask backend.");
+        throw new Error(
+          "Invalid response received from Flask backend."
+        );
+      }
+
+      if (response.status === 401) {
+        localStorage.removeItem("token");
+        sessionStorage.removeItem("token");
+        localStorage.removeItem("user");
+        sessionStorage.removeItem("user");
+
+        throw new Error(
+          "Your login session has expired. Please login again."
+        );
       }
 
       if (!response.ok) {
         throw new Error(
-          data.details || data.error || data.message ||
+          data.details ||
+          data.error ||
+          data.message ||
           "Prediction failed."
         );
       }
 
-      // Verify that the backend completed the prediction
+      // Validate prediction response
       if (
         data.status !== "success" ||
         !data.predicted_disease ||
         data.confidence === undefined ||
         !Array.isArray(data.class_probabilities)
       ) {
-        throw new Error(
-          "The backend response is incomplete. Please check the Flask API."
-        );
+        throw new Error("The backend response is incomplete.");
       }
 
       if (data.class_probabilities.length !== 6) {
@@ -122,19 +159,23 @@ export default function Upload() {
       }
 
       if (!data.gradcam_image) {
+        throw new Error("Grad-CAM image is missing.");
+      }
+
+      if (!data.prediction_id) {
         throw new Error(
-          "Prediction completed, but the Grad-CAM image is missing."
+          "Prediction completed, but the saved record ID is missing."
         );
       }
 
-      // Preserve the original uploaded image
+      // Preserve original image for results page
       const originalImage = await convertImageToBase64(image);
 
-      // Navigate only after successful prediction
+      // Navigate after successful prediction
       navigate("/prediction", {
         state: {
           prediction: data,
-          originalImage: originalImage,
+          originalImage,
           imageName: image.name,
         },
       });
@@ -174,6 +215,7 @@ export default function Upload() {
 
         <div className="grid gap-8 lg:grid-cols-5">
 
+          {/* UPLOAD SECTION */}
           <div className="lg:col-span-3">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
 
@@ -241,6 +283,7 @@ export default function Upload() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={removeImage}
                       disabled={loading}
                       className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
@@ -248,7 +291,6 @@ export default function Upload() {
                     >
                       <X size={20} />
                     </button>
-
                   </div>
 
                   <div className="flex min-h-72 items-center justify-center bg-slate-50 p-4">
@@ -262,7 +304,6 @@ export default function Upload() {
                   <div className="bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">
                     Image selected successfully.
                   </div>
-
                 </div>
               )}
 
@@ -275,6 +316,7 @@ export default function Upload() {
 
               <div className="mt-7">
                 <button
+                  type="button"
                   disabled={!image || loading}
                   onClick={handlePrediction}
                   className="flex w-full items-center justify-center gap-3 rounded-lg bg-teal-800 px-6 py-4 text-sm font-semibold text-white transition hover:bg-teal-900 disabled:cursor-not-allowed disabled:bg-slate-300"
@@ -300,7 +342,7 @@ export default function Upload() {
             </div>
           </div>
 
-          {/* Image Guidelines */}
+          {/* IMAGE GUIDELINES */}
           <div className="lg:col-span-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
 
